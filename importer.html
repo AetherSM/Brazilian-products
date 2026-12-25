@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>华盛 · 产品手册导入</title>
+<style>body{font:16px/1.6 system-ui;background:#f5f5f7;margin:5% auto;width:min(92%,960px)}section{background:white;padding:20px;margin:20px 0;border-radius:20px}img{height:110px;width:135px;object-fit:contain}label{display:inline-grid;margin:6px;cursor:pointer}input,button{font:inherit;padding:8px;border-radius:10px;border:1px solid #ccc;max-width:90%}button{background:#06c;color:white;padding:10px 25px;cursor:pointer}footer{position:sticky;bottom:0;background:#f5f5f7;padding:12px 0}</style>
+<h1>导入产品手册</h1><p>在本机读取原始 .pptx，文件不会上传。勾选产品图，按页内文字核对中葡名称。每张勾选的图片会生成一个产品。</p>
+<input id="file" type="file" accept=".pptx"><p id="statusText"></p><main></main>
+<footer><button id="save" disabled>导出产品素材包</button> 解压到项目的 public 文件夹，替换示例 products.json。</footer>
+<script src="./node_modules/jszip/dist/jszip.min.js"></script>
+<script>
+const rows=[],main=document.querySelector('main'),pick=document.querySelector('#file')
+const tags=(x,n)=>Array.from(x.getElementsByTagNameNS('*',n))
+pick.onchange=async()=>{
+ if(!pick.files.length)return
+ rows.length=0;main.replaceChildren();save.disabled=true;statusText.textContent='正在读取…'
+ try{
+ const zip=await JSZip.loadAsync(pick.files[0])
+ const read=async path=>new DOMParser().parseFromString(await zip.file(path).async('string'),'application/xml')
+ for(const path of Object.keys(zip.files).filter(x=>/^ppt\/slides\/slide\d+\.xml$/.test(x)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){
+ const slide=await read(path),n=path.match(/\d+/)[0],rel=zip.file('ppt/slides/_rels/slide'+n+'.xml.rels')
+ if(!rel)continue
+ const links=tags(await read(rel.name),'Relationship')
+ const lines=tags(slide,'p').map(p=>tags(p,'t').map(t=>t.textContent).join('').trim()).filter(Boolean)
+ const box=document.createElement('section')
+ box.textContent='幻灯片 '+n+'　'+lines.join(' · ')
+ box.append(document.createElement('br'))
+ let i=0
+ for(const pic of tags(slide,'blip')){
+ const id=pic.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed')
+ const target=links.find(l=>l.getAttribute('Id')===id)?.getAttribute('Target')
+ if(!target||!target.match(/\.(png|jpe?g|gif|webp)$/i))continue
+ const asset=zip.file('ppt/media/'+target.split('/').pop())
+ if(!asset)continue
+ const label=document.createElement('label')
+ label.innerHTML='<img loading="lazy"><span><input type="checkbox"> 选用</span><input placeholder="中文名称"><input placeholder="葡语名称">'
+ const [check,zh,pt]=label.querySelectorAll('input')
+ zh.value=lines[0]||''
+ label.querySelector('img').src=URL.createObjectURL(await asset.async('blob'))
+ rows.push({check,zh,pt,asset,id:'p'+n+'-'+(++i)})
+ box.append(label)
+ }
+ if(i)main.append(box)
+ }
+ statusText.textContent='找到 '+rows.length+' 张图片，请核对名称并选择。';save.disabled=!rows.length
+ }catch(e){statusText.textContent='读取失败，请选择未加密的原始 PPTX 文件。'+e.message}
+}
+save.onclick=async()=>{
+ const out=new JSZip(),products=[]
+ for(const {check,zh,pt,asset,id} of rows){
+ if(!check.checked)continue
+ if(!zh.value.trim()||!pt.value.trim()){alert('请补充中葡名称');(!zh.value.trim()?zh:pt).focus();return}
+ const image='images/'+id+'.'+asset.name.split('.').pop()
+ out.file(image,await asset.async('uint8array'))
+ products.push({id,zh:zh.value.trim(),pt:pt.value.trim(),image,video:''})
+ }
+ if(!products.length)return alert('请先勾选图片')
+ out.file('products.json',JSON.stringify(products,null,2))
+ const a=document.createElement('a');a.href=URL.createObjectURL(await out.generateAsync({type:'blob'}));a.download='public.zip';a.click()
+}
+</script></html>
