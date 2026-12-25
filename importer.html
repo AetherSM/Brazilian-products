@@ -48,7 +48,7 @@ save.onclick=async()=>{
  if(!zh.value.trim()||!pt.value.trim()){alert('请补充中葡名称');(!zh.value.trim()?zh:pt).focus();return}
  const image='images/'+id+'.'+asset.name.split('.').pop()
  out.file(image,await asset.async('uint8array'))
- products.push({id,zh:zh.value.trim(),pt:pt.value.trim(),image,video:''})
+ products.push({id,zh:zh.value.trim(),pt:pt.value.trim(),image})
  }
  if(!products.length)return alert('请先勾选图片')
  out.file('products.json',JSON.stringify(products,null,2))

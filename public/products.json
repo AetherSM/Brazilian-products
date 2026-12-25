@@ -1,3 +1,1 @@
-[
- {"id":"mesa","demo":true,"pt":"Mesa lateral","zh":"边几","image":"mesa.svg","video":"videos/mesa.webm","steps":[["Encaixe os pés na base.","Posicione o tampo sobre os suportes."],["将桌腿装入底板。","将桌面放在支架上。"]]}
-]
+[{"id":"mesa","demo":true,"zh":"双层边几","pt":"Mesa lateral","image":"mesa.webp","descriptionPt":"Dois níveis para manter livros e objetos sempre à mão.","descriptionZh":"上下两层，给书本和随手小物各留一处。"}]
